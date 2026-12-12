@@ -177,6 +177,65 @@ Item {
 }
 ```
 
+#### Panel layout
+
+Panels are built from cards (see `tailscale` and `display-mode`):
+
+- **Header card** - an `NBox` with the plugin icon (`Style.fontSizeXXL`, `Color.mPrimary`), a bold title (`Style.fontSizeL`, `Style.fontWeightBold`), an optional status line below it (`Style.fontSizeXS`, `Color.mOnSurfaceVariant`) and the actions on the right as `NIconButton`s (`baseSize: Style.baseWidgetSize * 0.8`). The last action is always a close button calling `pluginApi.closePanel(pluginApi.panelOpenScreen)`.
+- **Section cards** - one `NBox` per section, headed by an `NLabel` (`Layout.leftMargin: Style.marginXS`). No content is placed directly on the panel background.
+- **Item cards** - list entries inside a section are their own `NBox` with `color: Color.mSurface` and `forceOpaque: true`, which renders darker than the section card. Show an icon (`Style.fontSizeXXL`, primary when active), a medium-weight name with a `Style.fontSizeXS` subtitle, and details right-aligned. Dim inactive entries with `opacity: 0.65`.
+- **Errors and warnings** - a separate card with `Color.mError` text, only visible when relevant.
+
+Every card sizes itself from its content and uses `Style.marginM` as inner margin; cards are spaced with `Style.marginM`:
+
+```qml
+NBox {
+  Layout.fillWidth: true
+  Layout.preferredHeight: sectionLayout.implicitHeight + Style.margin2M
+
+  ColumnLayout {
+    id: sectionLayout
+    anchors {
+      fill: parent
+      margins: Style.marginM
+    }
+    spacing: Style.marginS
+
+    NLabel {
+      Layout.fillWidth: true
+      Layout.leftMargin: Style.marginXS
+      label: pluginApi?.tr("panel.section")
+    }
+
+    Repeater {
+      model: root.items
+
+      delegate: NBox {
+        required property var modelData
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: itemRow.implicitHeight + Style.margin2M
+        color: Color.mSurface
+        forceOpaque: true
+
+        RowLayout {
+          id: itemRow
+          anchors {
+            fill: parent
+            margins: Style.marginM
+          }
+          spacing: Style.marginM
+
+          // NIcon, name/subtitle ColumnLayout, details
+        }
+      }
+    }
+  }
+}
+```
+
+For panels without a scrolling list, size the panel to its content with `contentPreferredHeight: content.implicitHeight + Style.marginL * 2` and anchor the `ColumnLayout` to the top instead of filling the container.
+
 ### Settings.qml
 
 ```qml
