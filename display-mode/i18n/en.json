@@ -1,0 +1,32 @@
+{
+  "mode": {
+    "none": "No external display",
+    "internal": "Laptop only",
+    "mirror": "Mirror",
+    "extend": "Extend",
+    "external": "External only"
+  },
+  "panel": {
+    "title": "Display Mode",
+    "current": "Current mode: {mode}",
+    "disabled": "Disabled",
+    "mirroring": "Mirroring {target}",
+    "unsupported": "Display Mode currently only supports Hyprland."
+  },
+  "menu": {
+    "settings": "Widget settings"
+  },
+  "settings": {
+    "hideWithoutExternal": {
+      "label": "Hide without external display",
+      "desc": "Only show the bar widget while an external display is connected"
+    },
+    "iconColor": {
+      "label": "Icon color",
+      "desc": "Color of the bar widget icon"
+    }
+  },
+  "widget": {
+    "tooltip": "Display mode: {mode}"
+  }
+}

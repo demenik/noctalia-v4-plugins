@@ -1,0 +1,26 @@
+{
+  "id": "display-mode",
+  "name": "Display Mode",
+  "version": "0.1.0",
+  "minNoctaliaVersion": "4.6.6",
+  "author": "demenik",
+  "license": "MIT",
+  "repository": "https://github.com/demenik/noctalia-v4-plugins/tree/main/display-mode",
+  "description": "Quickly switch an external display between mirror, extend and single-screen modes. The bar widget only appears while an external display is connected.",
+  "tags": ["Bar", "Panel", "System", "Hyprland"],
+  "entryPoints": {
+    "main": "Main.qml",
+    "barWidget": "BarWidget.qml",
+    "panel": "Panel.qml",
+    "settings": "Settings.qml"
+  },
+  "dependencies": {
+    "plugins": []
+  },
+  "metadata": {
+    "defaultSettings": {
+      "hideWithoutExternal": true,
+      "iconColor": "none"
+    }
+  }
+}
