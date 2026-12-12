@@ -24,6 +24,10 @@ Item {
   readonly property var externalDisplays: displays.filter(d => !d.internal)
   readonly property var externalDisplay: externalDisplays.length > 0 ? externalDisplays[0] : null
   readonly property bool hasExternal: externalDisplay !== null
+  readonly property bool hasProjector: externalDisplays.some(d => d.projector)
+
+  // Manufacturers that only make projectors; others are caught by their EDID size
+  readonly property var projectorMakes: /\b(epson|optoma|infocus|vivitek|christie|barco)\b/i
 
   // One of: "none", "internal", "mirror", "extend", "external"
   readonly property string currentMode: computeMode()
@@ -31,7 +35,7 @@ Item {
   readonly property string currentMirrorFit: computeMirrorFit()
 
   // Fit used for the next mirror; follows the live state, starts at the configured default
-  property string mirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
+  property string mirrorFit: configuredMirrorFit()
   onCurrentMirrorFitChanged: {
     if (currentMirrorFit)
       mirrorFit = currentMirrorFit;
@@ -56,6 +60,30 @@ Item {
 
   function isInternalName(name) {
     return /^(eDP|LVDS|DSI)-/.test(name || "");
+  }
+
+  // EDID reports a physical size of 0x0 for displays without a fixed size, which
+  // in practice are projectors. Virtual outputs have no EDID (and no make) at all.
+  function isProjector(monitor) {
+    if (isInternalName(monitor.name) || !monitor.make)
+      return false;
+    if (projectorMakes.test(monitor.make))
+      return true;
+    if (/projector|beamer/i.test(monitor.model || ""))
+      return true;
+    return !monitor.physicalWidth && !monitor.physicalHeight;
+  }
+
+  function configuredMirrorFit() {
+    if (hasProjector)
+      return cfg.mirrorFitProjector ?? defaults.mirrorFitProjector ?? "external";
+    return cfg.mirrorFit ?? defaults.mirrorFit ?? "internal";
+  }
+
+  function displayIcon(display) {
+    if (!display || display.internal)
+      return "device-laptop";
+    return display.projector ? "device-projector" : "device-desktop";
   }
 
   function computeMode() {
@@ -93,7 +121,7 @@ Item {
     case "extend":
       return "layout-columns";
     case "external":
-      return "device-desktop";
+      return displayIcon(externalDisplay ?? {});
     default:
       return "device-laptop";
     }
@@ -112,7 +140,10 @@ Item {
       "id": monitor.id,
       "name": monitor.name || "",
       "description": monitor.description || "",
+      "make": monitor.make || "",
+      "model": monitor.model || "",
       "internal": isInternalName(monitor.name),
+      "projector": isProjector(monitor),
       "disabled": !!monitor.disabled,
       "mirrorOf": (monitor.mirrorOf && monitor.mirrorOf !== "none") ? String(monitor.mirrorOf) : "",
       "width": monitor.width || 0,
@@ -157,14 +188,20 @@ Item {
   }
 
   function handleConnect(names) {
-    const action = cfg.onConnect ?? defaults.onConnect ?? "none";
-    Logger.i("DisplayMode", "Connected:", names.join(", "), "- on connect:", action);
+    const projector = names.some(name => displays.find(d => d.name === name)?.projector);
+    let action = cfg.onConnect ?? defaults.onConnect ?? "none";
+    if (projector) {
+      const projectorAction = cfg.onConnectProjector ?? defaults.onConnectProjector ?? "default";
+      if (projectorAction !== "default")
+        action = projectorAction;
+    }
+    Logger.i("DisplayMode", "Connected:", names.join(", "), projector ? "(projector)" : "", "- on connect:", action);
 
     // A new display starts from the configured fit, not the last manual choice
-    mirrorFit = cfg.mirrorFit ?? defaults.mirrorFit ?? "internal";
+    mirrorFit = configuredMirrorFit();
 
     if (action === "ask") {
-      askForMode(names);
+      askForMode(names, projector);
     } else if (modes.includes(action)) {
       pendingConnectMode = action;
       applyConnectMode();
@@ -179,21 +216,21 @@ Item {
 
   // Ask via a desktop notification with one action per mode; falls back to a
   // toast that opens the panel when notify-send is not available
-  function askForMode(names) {
+  function askForMode(names, projector) {
     const label = names.map(name => {
       const display = displays.find(d => d.name === name);
       return display?.description || name;
     }).join(", ");
-    const title = pluginApi?.tr("notify.title");
+    const title = pluginApi?.tr(projector ? "notify.projector-title" : "notify.title");
 
     if (!hasNotifySend) {
-      ToastService.showNotice(title, label, "device-desktop", 8000, pluginApi?.tr("notify.choose"), () => openPanel());
+      ToastService.showNotice(title, label, projector ? "device-projector" : "device-desktop", 8000, pluginApi?.tr("notify.choose"), () => openPanel());
       return;
     }
     if (askProcess.running)
       return;
 
-    const icon = pluginApi?.pluginDir + "/icons/display.svg";
+    const icon = pluginApi?.pluginDir + "/icons/" + (projector ? "projector.svg" : "display.svg");
     const command = ["notify-send", "--wait", "--app-name=" + pluginApi?.tr("panel.title"), "--icon=" + icon];
     for (const mode of ["mirror", "extend", "external"]) {
       if (isModeAvailable(mode))

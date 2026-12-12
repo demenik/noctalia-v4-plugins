@@ -1,12 +1,12 @@
 {
   "id": "display-mode",
   "name": "Display Mode",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "minNoctaliaVersion": "4.6.6",
   "author": "demenik",
   "license": "MIT",
   "repository": "https://github.com/demenik/noctalia-v4-plugins/tree/main/display-mode",
-  "description": "Quickly switch an external display between mirror, extend and single-screen modes. The bar widget only appears while an external display is connected.",
+  "description": "Quickly switch an external display between mirror, extend and single-screen modes, with separate defaults for projectors. The bar widget only appears while an external display is connected.",
   "tags": ["Bar", "Panel", "System", "Hyprland"],
   "entryPoints": {
     "main": "Main.qml",
@@ -23,7 +23,9 @@
       "activeColor": "primary",
       "inactiveColor": "none",
       "mirrorFit": "internal",
-      "onConnect": "none"
+      "onConnect": "none",
+      "mirrorFitProjector": "external",
+      "onConnectProjector": "default"
     }
   }
 }

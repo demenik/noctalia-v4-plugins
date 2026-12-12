@@ -16,6 +16,20 @@ ColumnLayout {
   property string valueInactiveColor: cfg.inactiveColor ?? defaults.inactiveColor ?? "none"
   property string valueMirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
   property string valueOnConnect: cfg.onConnect ?? defaults.onConnect ?? "none"
+  property string valueMirrorFitProjector: cfg.mirrorFitProjector ?? defaults.mirrorFitProjector ?? "external"
+  property string valueOnConnectProjector: cfg.onConnectProjector ?? defaults.onConnectProjector ?? "default"
+
+  readonly property var fitModel: ["internal", "external"].map(key => ({
+    "key": key,
+    "name": pluginApi?.tr("fit." + key)
+  }))
+
+  function onConnectModel(keys) {
+    return keys.map(key => ({
+      "key": key,
+      "name": pluginApi?.tr(["default", "none", "ask"].includes(key) ? "onConnect." + key : "mode." + key)
+    }));
+  }
 
   spacing: Style.marginL
 
@@ -23,10 +37,7 @@ ColumnLayout {
     Layout.fillWidth: true
     label: pluginApi?.tr("settings.onConnect.label")
     description: pluginApi?.tr("settings.onConnect.desc")
-    model: ["none", "ask", "mirror", "extend", "external"].map(key => ({
-      "key": key,
-      "name": pluginApi?.tr(key === "none" || key === "ask" ? "onConnect." + key : "mode." + key)
-    }))
+    model: root.onConnectModel(["none", "ask", "mirror", "extend", "external"])
     currentKey: root.valueOnConnect
     onSelected: key => root.valueOnConnect = key
   }
@@ -35,18 +46,35 @@ ColumnLayout {
     Layout.fillWidth: true
     label: pluginApi?.tr("settings.mirrorFit.label")
     description: pluginApi?.tr("settings.mirrorFit.desc")
-    model: [
-      {
-        "key": "internal",
-        "name": pluginApi?.tr("fit.internal")
-      },
-      {
-        "key": "external",
-        "name": pluginApi?.tr("fit.external")
-      }
-    ]
+    model: root.fitModel
     currentKey: root.valueMirrorFit
     onSelected: key => root.valueMirrorFit = key
+  }
+
+  NDivider {
+    Layout.fillWidth: true
+  }
+
+  NComboBox {
+    Layout.fillWidth: true
+    label: pluginApi?.tr("settings.onConnectProjector.label")
+    description: pluginApi?.tr("settings.onConnectProjector.desc")
+    model: root.onConnectModel(["default", "none", "ask", "mirror", "extend", "external"])
+    currentKey: root.valueOnConnectProjector
+    onSelected: key => root.valueOnConnectProjector = key
+  }
+
+  NComboBox {
+    Layout.fillWidth: true
+    label: pluginApi?.tr("settings.mirrorFitProjector.label")
+    description: pluginApi?.tr("settings.mirrorFitProjector.desc")
+    model: root.fitModel
+    currentKey: root.valueMirrorFitProjector
+    onSelected: key => root.valueMirrorFitProjector = key
+  }
+
+  NDivider {
+    Layout.fillWidth: true
   }
 
   NToggle {
@@ -83,6 +111,8 @@ ColumnLayout {
     pluginApi.pluginSettings.inactiveColor = root.valueInactiveColor;
     pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
     pluginApi.pluginSettings.onConnect = root.valueOnConnect;
+    pluginApi.pluginSettings.mirrorFitProjector = root.valueMirrorFitProjector;
+    pluginApi.pluginSettings.onConnectProjector = root.valueOnConnectProjector;
     pluginApi.saveSettings();
   }
 }

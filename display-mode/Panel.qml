@@ -187,7 +187,7 @@ Item {
 
                 Layout.fillWidth: true
                 text: pluginApi?.tr("fit." + modelData)
-                icon: modelData === "internal" ? "device-laptop" : "device-desktop"
+                icon: modelData === "internal" ? "device-laptop" : (mainInstance?.displayIcon(mainInstance?.externalDisplay) ?? "device-desktop")
                 outlined: !active
                 enabled: !(mainInstance?.busy ?? true)
                 onClicked: {
@@ -244,7 +244,7 @@ Item {
                 opacity: modelData.disabled ? 0.65 : 1.0
 
                 NIcon {
-                  icon: modelData.internal ? "device-laptop" : "device-desktop"
+                  icon: mainInstance?.displayIcon(modelData) ?? "device-desktop"
                   pointSize: Style.fontSizeXXL
                   color: modelData.disabled ? Color.mOnSurfaceVariant : Color.mPrimary
                 }
@@ -264,7 +264,9 @@ Item {
                   NText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    text: modelData.name
+                    text: modelData.projector ? pluginApi?.tr("panel.projector", {
+                      "name": modelData.name
+                    }) : modelData.name
                     pointSize: Style.fontSizeXS
                     color: Color.mOnSurfaceVariant
                   }

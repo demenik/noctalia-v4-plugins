@@ -7,6 +7,7 @@
     "external": "External only"
   },
   "onConnect": {
+    "default": "Same as other displays",
     "none": "Do nothing",
     "ask": "Ask"
   },
@@ -24,7 +25,8 @@
     "close": "Close",
     "disabled": "Disabled",
     "mirroring": "Mirroring {target}",
-    "unsupported": "Display Mode currently only supports Hyprland."
+    "unsupported": "Display Mode currently only supports Hyprland.",
+    "projector": "{name} - Projector"
   },
   "menu": {
     "settings": "Widget settings"
@@ -49,11 +51,20 @@
     "inactiveColor": {
       "label": "Inactive color",
       "desc": "Icon color in all other modes"
+    },
+    "onConnectProjector": {
+      "label": "When a projector is connected",
+      "desc": "Projectors are detected by their manufacturer or an unspecified screen size"
+    },
+    "mirrorFitProjector": {
+      "label": "Projector mirror resolution",
+      "desc": "Display whose resolution is used when mirroring to a projector"
     }
   },
   "notify": {
     "title": "Display connected",
-    "choose": "Choose mode"
+    "choose": "Choose mode",
+    "projector-title": "Projector connected"
   },
   "toast": {
     "apply-failed": "Failed to change display mode",
