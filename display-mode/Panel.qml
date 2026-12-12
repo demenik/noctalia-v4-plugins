@@ -16,6 +16,7 @@ Item {
 
   readonly property var mainInstance: pluginApi?.mainInstance
   readonly property var displays: mainInstance?.displays ?? []
+  readonly property string currentMode: mainInstance?.currentMode ?? "none"
 
   anchors.fill: parent
 
@@ -36,131 +37,252 @@ Item {
       }
       spacing: Style.marginM
 
-      NText {
-        text: pluginApi?.tr("panel.title")
-        pointSize: Style.fontSizeL
-        font.weight: Style.fontWeightBold
-        color: Color.mOnSurface
+      // -----------------------------------------------------------------------
+      // Header
+      // -----------------------------------------------------------------------
+
+      NBox {
+        Layout.fillWidth: true
+        Layout.preferredHeight: headerLayout.implicitHeight + Style.margin2M
+
+        RowLayout {
+          id: headerLayout
+          anchors {
+            fill: parent
+            margins: Style.marginM
+          }
+          spacing: Style.marginM
+
+          NIcon {
+            icon: mainInstance?.iconForMode(root.currentMode) ?? "device-laptop"
+            pointSize: Style.fontSizeXXL
+            color: Color.mPrimary
+          }
+
+          ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            NText {
+              Layout.fillWidth: true
+              text: pluginApi?.tr("panel.title")
+              pointSize: Style.fontSizeL
+              font.weight: Style.fontWeightBold
+              color: Color.mOnSurface
+            }
+
+            NText {
+              Layout.fillWidth: true
+              elide: Text.ElideRight
+              text: pluginApi?.tr("mode." + root.currentMode)
+              pointSize: Style.fontSizeXS
+              color: Color.mOnSurfaceVariant
+            }
+          }
+
+          NIconButton {
+            icon: "refresh"
+            tooltipText: pluginApi?.tr("panel.refresh")
+            baseSize: Style.baseWidgetSize * 0.8
+            enabled: mainInstance?.isHyprland ?? false
+            onClicked: mainInstance?.refresh()
+          }
+
+          NIconButton {
+            icon: "close"
+            tooltipText: pluginApi?.tr("panel.close")
+            baseSize: Style.baseWidgetSize * 0.8
+            onClicked: pluginApi?.closePanel(pluginApi.panelOpenScreen)
+          }
+        }
       }
 
-      NText {
+      NBox {
         visible: !(mainInstance?.isHyprland ?? false)
         Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        text: pluginApi?.tr("panel.unsupported")
-        color: Color.mError
-      }
-
-      NText {
-        text: pluginApi?.tr("panel.current", {
-          "mode": pluginApi?.tr("mode." + (mainInstance?.currentMode ?? "none"))
-        })
-        color: Color.mOnSurfaceVariant
-      }
-
-      GridLayout {
-        Layout.fillWidth: true
-        columns: 2
-        rowSpacing: Style.marginS
-        columnSpacing: Style.marginS
-
-        Repeater {
-          model: mainInstance?.modes ?? []
-
-          delegate: NButton {
-            required property string modelData
-
-            readonly property bool active: (mainInstance?.currentMode ?? "") === modelData
-
-            Layout.fillWidth: true
-            text: pluginApi?.tr("mode." + modelData)
-            icon: mainInstance?.iconForMode(modelData) ?? ""
-            outlined: !active
-            enabled: !(mainInstance?.busy ?? true) && (mainInstance?.isModeAvailable(modelData) ?? false)
-            onClicked: {
-              if (!active)
-                mainInstance?.setMode(modelData);
-            }
-          }
-        }
-      }
-
-      RowLayout {
-        Layout.fillWidth: true
-        visible: (mainInstance?.currentMode ?? "") === "mirror"
-        spacing: Style.marginS
+        Layout.preferredHeight: unsupportedText.implicitHeight + Style.margin2M
 
         NText {
-          text: pluginApi?.tr("panel.fit")
-          color: Color.mOnSurfaceVariant
+          id: unsupportedText
+          anchors {
+            fill: parent
+            margins: Style.marginM
+          }
+          wrapMode: Text.WordWrap
+          text: pluginApi?.tr("panel.unsupported")
+          color: Color.mError
         }
+      }
 
-        Repeater {
-          model: mainInstance?.mirrorFits ?? []
+      // -----------------------------------------------------------------------
+      // Mode selection
+      // -----------------------------------------------------------------------
 
-          delegate: NButton {
-            required property string modelData
+      NBox {
+        Layout.fillWidth: true
+        Layout.preferredHeight: modeLayout.implicitHeight + Style.margin2M
 
-            readonly property bool active: (mainInstance?.currentMirrorFit ?? "") === modelData
+        ColumnLayout {
+          id: modeLayout
+          anchors {
+            fill: parent
+            margins: Style.marginM
+          }
+          spacing: Style.marginS
 
+          NLabel {
             Layout.fillWidth: true
-            text: pluginApi?.tr("fit." + modelData)
-            icon: modelData === "internal" ? "device-laptop" : "device-desktop"
-            outlined: !active
-            enabled: !(mainInstance?.busy ?? true)
-            onClicked: {
-              if (!active)
-                mainInstance?.setMirrorFit(modelData);
+            Layout.leftMargin: Style.marginXS
+            label: pluginApi?.tr("panel.mode")
+          }
+
+          GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            rowSpacing: Style.marginS
+            columnSpacing: Style.marginS
+
+            Repeater {
+              model: mainInstance?.modes ?? []
+
+              delegate: NButton {
+                required property string modelData
+
+                readonly property bool active: root.currentMode === modelData
+
+                Layout.fillWidth: true
+                text: pluginApi?.tr("mode." + modelData)
+                icon: mainInstance?.iconForMode(modelData) ?? ""
+                outlined: !active
+                enabled: !(mainInstance?.busy ?? true) && (mainInstance?.isModeAvailable(modelData) ?? false)
+                onClicked: {
+                  if (!active)
+                    mainInstance?.setMode(modelData);
+                }
+              }
+            }
+          }
+
+          NLabel {
+            visible: root.currentMode === "mirror"
+            Layout.fillWidth: true
+            Layout.topMargin: Style.marginS
+            Layout.leftMargin: Style.marginXS
+            label: pluginApi?.tr("panel.fit")
+            description: pluginApi?.tr("panel.fit-desc")
+          }
+
+          RowLayout {
+            visible: root.currentMode === "mirror"
+            Layout.fillWidth: true
+            spacing: Style.marginS
+
+            Repeater {
+              model: mainInstance?.mirrorFits ?? []
+
+              delegate: NButton {
+                required property string modelData
+
+                readonly property bool active: (mainInstance?.currentMirrorFit ?? "") === modelData
+
+                Layout.fillWidth: true
+                text: pluginApi?.tr("fit." + modelData)
+                icon: modelData === "internal" ? "device-laptop" : "device-desktop"
+                outlined: !active
+                enabled: !(mainInstance?.busy ?? true)
+                onClicked: {
+                  if (!active)
+                    mainInstance?.setMirrorFit(modelData);
+                }
+              }
             }
           }
         }
       }
 
-      Repeater {
-        model: root.displays
+      // -----------------------------------------------------------------------
+      // Connected displays
+      // -----------------------------------------------------------------------
 
-        delegate: NBox {
-          required property var modelData
+      NBox {
+        visible: root.displays.length > 0
+        Layout.fillWidth: true
+        Layout.preferredHeight: displaysLayout.implicitHeight + Style.margin2M
 
-          Layout.fillWidth: true
-          Layout.preferredHeight: row.implicitHeight + Style.marginM * 2
+        ColumnLayout {
+          id: displaysLayout
+          anchors {
+            fill: parent
+            margins: Style.marginM
+          }
+          spacing: Style.marginS
 
-          RowLayout {
-            id: row
-            anchors.fill: parent
-            anchors.margins: Style.marginM
-            spacing: Style.marginM
+          NLabel {
+            Layout.fillWidth: true
+            Layout.leftMargin: Style.marginXS
+            label: pluginApi?.tr("panel.displays")
+          }
 
-            NIcon {
-              icon: modelData.internal ? "device-laptop" : "device-desktop"
-              pointSize: Style.fontSizeXL
-              color: modelData.disabled ? Color.mOnSurfaceVariant : Color.mPrimary
-            }
+          Repeater {
+            model: root.displays
 
-            ColumnLayout {
+            delegate: NBox {
+              required property var modelData
+
               Layout.fillWidth: true
-              spacing: 0
+              Layout.preferredHeight: row.implicitHeight + Style.margin2M
+              color: Color.mSurface
+              forceOpaque: true
 
-              NText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: modelData.name + (modelData.description ? "  " + modelData.description : "")
-                color: Color.mOnSurface
-              }
+              RowLayout {
+                id: row
+                anchors {
+                  fill: parent
+                  margins: Style.marginM
+                }
+                spacing: Style.marginM
+                opacity: modelData.disabled ? 0.65 : 1.0
 
-              NText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                pointSize: Style.fontSizeS
-                color: Color.mOnSurfaceVariant
-                text: {
-                  if (modelData.disabled)
-                    return pluginApi?.tr("panel.disabled");
-                  if (modelData.mirrorOf)
-                    return pluginApi?.tr("panel.mirroring", {
-                      "target": modelData.mirrorOf
-                    });
-                  return modelData.width + "x" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz";
+                NIcon {
+                  icon: modelData.internal ? "device-laptop" : "device-desktop"
+                  pointSize: Style.fontSizeXXL
+                  color: modelData.disabled ? Color.mOnSurfaceVariant : Color.mPrimary
+                }
+
+                ColumnLayout {
+                  Layout.fillWidth: true
+                  spacing: 0
+
+                  NText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: modelData.description || modelData.name
+                    font.weight: Style.fontWeightMedium
+                    color: Color.mOnSurface
+                  }
+
+                  NText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: modelData.name
+                    pointSize: Style.fontSizeXS
+                    color: Color.mOnSurfaceVariant
+                  }
+                }
+
+                NText {
+                  Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                  pointSize: Style.fontSizeS
+                  color: Color.mOnSurfaceVariant
+                  text: {
+                    if (modelData.disabled)
+                      return pluginApi?.tr("panel.disabled");
+                    if (modelData.mirrorOf)
+                      return pluginApi?.tr("panel.mirroring", {
+                        "target": modelData.mirrorOf
+                      });
+                    return modelData.width + "x" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz";
+                  }
                 }
               }
             }

@@ -12,8 +12,12 @@
   },
   "panel": {
     "title": "Display Mode",
-    "current": "Current mode: {mode}",
+    "mode": "Mode",
     "fit": "Fit to",
+    "fit-desc": "The other display shows black bars if the aspect ratios differ",
+    "displays": "Displays",
+    "refresh": "Refresh",
+    "close": "Close",
     "disabled": "Disabled",
     "mirroring": "Mirroring {target}",
     "unsupported": "Display Mode currently only supports Hyprland."
