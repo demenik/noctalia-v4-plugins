@@ -12,6 +12,11 @@ Item {
 
   readonly property bool isHyprland: CompositorService.isHyprland
   readonly property var modes: ["internal", "mirror", "extend", "external"]
+  // Which display's resolution a mirror uses; the other one gets letterboxed
+  readonly property var mirrorFits: ["internal", "external"]
+
+  property var cfg: pluginApi?.pluginSettings || ({})
+  property var defaults: pluginApi?.manifest?.metadata?.defaultSettings || ({})
 
   // All connected outputs (including disabled ones), normalized
   property var displays: []
@@ -22,6 +27,15 @@ Item {
 
   // One of: "none", "internal", "mirror", "extend", "external"
   readonly property string currentMode: computeMode()
+  // "internal" or "external" while mirroring, "" otherwise
+  readonly property string currentMirrorFit: computeMirrorFit()
+
+  // Fit used for the next mirror; follows the live state, starts at the configured default
+  property string mirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
+  onCurrentMirrorFitChanged: {
+    if (currentMirrorFit)
+      mirrorFit = currentMirrorFit;
+  }
 
   // Hyprland >= 0.55 with a Lua config takes `hl.monitor()` via `hyprctl eval`,
   // older or hyprlang configs take `hyprctl keyword monitor`
@@ -48,9 +62,21 @@ Item {
       return "internal";
     if (int.disabled)
       return "external";
-    if (ext.mirrorOf === int.name)
+    if (computeMirrorFit())
       return "mirror";
     return "extend";
+  }
+
+  function computeMirrorFit() {
+    const ext = externalDisplay;
+    const int = internalDisplay;
+    if (!ext || !int || ext.disabled || int.disabled)
+      return "";
+    if (ext.mirrorOf === int.name)
+      return "internal";
+    if (int.mirrorOf === ext.name)
+      return "external";
+    return "";
   }
 
   function iconForMode(mode) {
@@ -105,7 +131,7 @@ Item {
     }
 
     const int = list.find(d => d.internal);
-    if (int && !int.disabled) {
+    if (int && !int.disabled && !int.mirrorOf) {
       internalSnapshot = {
         "mode": int.width + "x" + int.height + "@" + Number(int.refreshRate).toFixed(3),
         "position": int.x + "x" + int.y,
@@ -125,14 +151,14 @@ Item {
     if (externalDisplays.some(d => !d.disabled))
       return;
     Logger.w("DisplayMode", "No enabled output left, re-enabling", int.name);
-    runRules([internalEnabledRule(int.name)]);
+    runRules([internalEnabledRule(int.name, "")]);
   }
 
   // ---------------------------------------------------------------------------
   // Rule building
   // ---------------------------------------------------------------------------
 
-  function internalEnabledRule(name) {
+  function internalEnabledRule(name, mirror) {
     const snap = internalSnapshot;
     return {
       "output": name,
@@ -140,11 +166,11 @@ Item {
       "mode": snap ? snap.mode : "preferred",
       "position": snap ? snap.position : "auto",
       "scale": snap ? snap.scale : "auto",
-      "mirror": ""
+      "mirror": mirror
     };
   }
 
-  function externalRule(name, mode, internalName) {
+  function externalRule(name, mode, mirror) {
     if (mode === "internal")
       return {
         "output": name,
@@ -156,27 +182,38 @@ Item {
       "mode": "preferred",
       "position": mode === "extend" ? "auto-right" : "auto",
       "scale": 1,
-      "mirror": mode === "mirror" ? internalName : ""
+      "mirror": mirror
     };
   }
 
-  function buildRules(mode) {
+  function buildRules(mode, fit) {
     const int = internalDisplay;
+    const primary = externalDisplay;
+    const fitExternal = mode === "mirror" && fit === "external";
     const rules = [];
 
-    // Enable the external display before the internal one may get disabled
-    for (const ext of externalDisplays)
-      rules.push(externalRule(ext.name, mode, int ? int.name : ""));
+    // Restore the internal display first: it may be disabled, and an old mirror
+    // must be cleared before the opposite direction is set (loops are rejected)
+    if (int && mode !== "external" && !fitExternal && (int.disabled || int.mirrorOf))
+      rules.push(internalEnabledRule(int.name, ""));
 
-    if (int) {
-      if (mode === "external") {
-        rules.push({
-          "output": int.name,
-          "disabled": true
-        });
-      } else if (int.disabled) {
-        rules.unshift(internalEnabledRule(int.name));
-      }
+    // Enable the external displays before the internal one may get disabled
+    for (const ext of externalDisplays) {
+      let mirror = "";
+      if (mode === "mirror" && !fitExternal)
+        mirror = int.name;
+      else if (fitExternal && ext.name !== primary.name)
+        mirror = primary.name;
+      rules.push(externalRule(ext.name, mode, mirror));
+    }
+
+    if (int && mode === "external") {
+      rules.push({
+        "output": int.name,
+        "disabled": true
+      });
+    } else if (int && fitExternal) {
+      rules.push(internalEnabledRule(int.name, primary.name));
     }
     return rules;
   }
@@ -231,8 +268,20 @@ Item {
     }
     if (busy)
       return false;
-    runRules(buildRules(mode));
+    runRules(buildRules(mode, mirrorFit));
     return true;
+  }
+
+  // Choose the mirror fit; re-applies immediately when already mirroring
+  function setMirrorFit(fit) {
+    if (!mirrorFits.includes(fit)) {
+      Logger.w("DisplayMode", "Unknown mirror fit:", fit);
+      return false;
+    }
+    mirrorFit = fit;
+    if (currentMode !== "mirror" || currentMirrorFit === fit)
+      return true;
+    return setMode("mirror");
   }
 
   function refresh() {
@@ -351,6 +400,14 @@ Item {
 
     function set(mode: string): bool {
       return root.setMode(mode);
+    }
+
+    // Mirror using the resolution of "internal" or "external"
+    function mirror(fit: string): bool {
+      if (!root.mirrorFits.includes(fit))
+        return false;
+      root.mirrorFit = fit;
+      return root.setMode("mirror");
     }
   }
 }

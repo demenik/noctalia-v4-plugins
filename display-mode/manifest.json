@@ -1,7 +1,7 @@
 {
   "id": "display-mode",
   "name": "Display Mode",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minNoctaliaVersion": "4.6.6",
   "author": "demenik",
   "license": "MIT",
@@ -20,7 +20,8 @@
   "metadata": {
     "defaultSettings": {
       "hideWithoutExternal": true,
-      "iconColor": "none"
+      "iconColor": "none",
+      "mirrorFit": "internal"
     }
   }
 }

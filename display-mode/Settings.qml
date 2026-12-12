@@ -13,8 +13,27 @@ ColumnLayout {
 
   property bool valueHideWithoutExternal: cfg.hideWithoutExternal ?? defaults.hideWithoutExternal ?? true
   property string valueIconColor: cfg.iconColor ?? defaults.iconColor ?? "none"
+  property string valueMirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
 
   spacing: Style.marginL
+
+  NComboBox {
+    Layout.fillWidth: true
+    label: pluginApi?.tr("settings.mirrorFit.label")
+    description: pluginApi?.tr("settings.mirrorFit.desc")
+    model: [
+      {
+        "key": "internal",
+        "name": pluginApi?.tr("fit.internal")
+      },
+      {
+        "key": "external",
+        "name": pluginApi?.tr("fit.external")
+      }
+    ]
+    currentKey: root.valueMirrorFit
+    onSelected: key => root.valueMirrorFit = key
+  }
 
   NToggle {
     Layout.fillWidth: true
@@ -38,6 +57,7 @@ ColumnLayout {
       return;
     pluginApi.pluginSettings.hideWithoutExternal = root.valueHideWithoutExternal;
     pluginApi.pluginSettings.iconColor = root.valueIconColor;
+    pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
     pluginApi.saveSettings();
   }
 }

@@ -85,6 +85,37 @@ Item {
         }
       }
 
+      RowLayout {
+        Layout.fillWidth: true
+        visible: (mainInstance?.currentMode ?? "") === "mirror"
+        spacing: Style.marginS
+
+        NText {
+          text: pluginApi?.tr("panel.fit")
+          color: Color.mOnSurfaceVariant
+        }
+
+        Repeater {
+          model: mainInstance?.mirrorFits ?? []
+
+          delegate: NButton {
+            required property string modelData
+
+            readonly property bool active: (mainInstance?.currentMirrorFit ?? "") === modelData
+
+            Layout.fillWidth: true
+            text: pluginApi?.tr("fit." + modelData)
+            icon: modelData === "internal" ? "device-laptop" : "device-desktop"
+            outlined: !active
+            enabled: !(mainInstance?.busy ?? true)
+            onClicked: {
+              if (!active)
+                mainInstance?.setMirrorFit(modelData);
+            }
+          }
+        }
+      }
+
       Repeater {
         model: root.displays
 

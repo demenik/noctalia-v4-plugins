@@ -6,9 +6,14 @@
     "extend": "Extend",
     "external": "External only"
   },
+  "fit": {
+    "internal": "Laptop",
+    "external": "External"
+  },
   "panel": {
     "title": "Display Mode",
     "current": "Current mode: {mode}",
+    "fit": "Fit to",
     "disabled": "Disabled",
     "mirroring": "Mirroring {target}",
     "unsupported": "Display Mode currently only supports Hyprland."
@@ -20,6 +25,10 @@
     "hideWithoutExternal": {
       "label": "Hide without external display",
       "desc": "Only show the bar widget while an external display is connected"
+    },
+    "mirrorFit": {
+      "label": "Mirror resolution",
+      "desc": "Display whose resolution is used when mirroring. The other display shows black bars if the aspect ratios differ."
     },
     "iconColor": {
       "label": "Icon color",
