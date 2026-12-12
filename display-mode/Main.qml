@@ -86,6 +86,41 @@ Item {
     return display.projector ? "device-projector" : "device-desktop";
   }
 
+  // Resolutions are remembered per display (by its EDID description, which stays
+  // the same across ports) and stored as Hyprland mode strings like "1920x1080@60.00"
+  function resolutionId(display) {
+    return display.description || display.name;
+  }
+
+  function formatRefresh(rate) {
+    return String(Math.round(rate * 100) / 100);
+  }
+
+  function resolutionModes(display) {
+    const result = [];
+    for (const mode of display?.availableModes ?? []) {
+      const match = /^(\d+)x(\d+)@([\d.]+)Hz$/.exec(mode);
+      if (!match)
+        continue;
+      const key = match[1] + "x" + match[2] + "@" + match[3];
+      if (result.some(m => m.key === key))
+        continue;
+      result.push({
+        "key": key,
+        "name": match[1] + "x" + match[2] + " @ " + formatRefresh(Number(match[3])) + " Hz"
+      });
+    }
+    return result;
+  }
+
+  // The saved mode if the display still offers it, "preferred" otherwise
+  function resolutionFor(display) {
+    const saved = (cfg.resolutions ?? defaults.resolutions ?? {})[resolutionId(display)];
+    if (saved && resolutionModes(display).some(m => m.key === saved))
+      return saved;
+    return "preferred";
+  }
+
   function computeMode() {
     const ext = externalDisplay;
     const int = internalDisplay;
@@ -280,16 +315,16 @@ Item {
     };
   }
 
-  function externalRule(name, mode, mirror) {
+  function externalRule(display, mode, mirror) {
     if (mode === "internal")
       return {
-        "output": name,
+        "output": display.name,
         "disabled": true
       };
     return {
-      "output": name,
+      "output": display.name,
       "disabled": false,
-      "mode": "preferred",
+      "mode": resolutionFor(display),
       "position": mode === "extend" ? "auto-right" : "auto",
       "scale": 1,
       "mirror": mirror
@@ -314,7 +349,7 @@ Item {
         mirror = int.name;
       else if (fitExternal && ext.name !== primary.name)
         mirror = primary.name;
-      rules.push(externalRule(ext.name, mode, mirror));
+      rules.push(externalRule(ext, mode, mirror));
     }
 
     if (int && mode === "external") {
@@ -392,6 +427,33 @@ Item {
     if (currentMode !== "mirror" || currentMirrorFit === fit)
       return true;
     return setMode("mirror");
+  }
+
+  // Remember a resolution ("preferred" or a mode key) for an external display and
+  // re-apply the current mode if the display is in use
+  function setResolution(name, key) {
+    const display = externalDisplays.find(d => d.name === name);
+    if (!display || !pluginApi)
+      return false;
+    if (key !== "preferred" && !resolutionModes(display).some(m => m.key === key)) {
+      Logger.w("DisplayMode", "Unknown resolution for", name + ":", key);
+      return false;
+    }
+    if (busy)
+      return false;
+
+    const resolutions = Object.assign({}, cfg.resolutions ?? {});
+    if (key === "preferred")
+      delete resolutions[resolutionId(display)];
+    else
+      resolutions[resolutionId(display)] = key;
+    pluginApi.pluginSettings.resolutions = resolutions;
+    pluginApi.saveSettings();
+
+    if (display.disabled)
+      return true;
+    runRules(buildRules(currentMode, currentMirrorFit || mirrorFit));
+    return true;
   }
 
   function refresh() {
@@ -546,6 +608,11 @@ Item {
         return false;
       root.mirrorFit = fit;
       return root.setMode("mirror");
+    }
+
+    // Set an external display's resolution, e.g. "1920x1080@60.00" or "preferred"
+    function resolution(name: string, mode: string): bool {
+      return root.setResolution(name, mode);
     }
   }
 }

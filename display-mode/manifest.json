@@ -1,7 +1,7 @@
 {
   "id": "display-mode",
   "name": "Display Mode",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "minNoctaliaVersion": "4.6.6",
   "author": "demenik",
   "license": "MIT",
@@ -25,7 +25,8 @@
       "mirrorFit": "internal",
       "onConnect": "none",
       "mirrorFitProjector": "external",
-      "onConnectProjector": "default"
+      "onConnectProjector": "default",
+      "resolutions": {}
     }
   }
 }

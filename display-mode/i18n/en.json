@@ -26,7 +26,9 @@
     "disabled": "Disabled",
     "mirroring": "Mirroring {target}",
     "unsupported": "Display Mode currently only supports Hyprland.",
-    "projector": "{name} - Projector"
+    "projector": "{name} - Projector",
+    "resolution": "Resolution",
+    "resolution-auto": "Automatic"
   },
   "menu": {
     "settings": "Widget settings"

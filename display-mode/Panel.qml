@@ -229,61 +229,94 @@ Item {
             delegate: NBox {
               required property var modelData
 
+              readonly property var resolutions: modelData.internal ? [] : (mainInstance?.resolutionModes(modelData) ?? [])
+
               Layout.fillWidth: true
-              Layout.preferredHeight: row.implicitHeight + Style.margin2M
+              Layout.preferredHeight: cardLayout.implicitHeight + Style.margin2M
               color: Color.mSurface
               forceOpaque: true
 
-              RowLayout {
-                id: row
+              ColumnLayout {
+                id: cardLayout
                 anchors {
                   fill: parent
                   margins: Style.marginM
                 }
-                spacing: Style.marginM
-                opacity: modelData.disabled ? 0.65 : 1.0
+                spacing: Style.marginS
 
-                NIcon {
-                  icon: mainInstance?.displayIcon(modelData) ?? "device-desktop"
-                  pointSize: Style.fontSizeXXL
-                  color: modelData.disabled ? Color.mOnSurfaceVariant : Color.mPrimary
-                }
-
-                ColumnLayout {
+                RowLayout {
                   Layout.fillWidth: true
-                  spacing: 0
+                  spacing: Style.marginM
+                  opacity: modelData.disabled ? 0.65 : 1.0
 
-                  NText {
+                  NIcon {
+                    icon: mainInstance?.displayIcon(modelData) ?? "device-desktop"
+                    pointSize: Style.fontSizeXXL
+                    color: modelData.disabled ? Color.mOnSurfaceVariant : Color.mPrimary
+                  }
+
+                  ColumnLayout {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: modelData.description || modelData.name
-                    font.weight: Style.fontWeightMedium
-                    color: Color.mOnSurface
+                    spacing: 0
+
+                    NText {
+                      Layout.fillWidth: true
+                      elide: Text.ElideRight
+                      text: modelData.description || modelData.name
+                      font.weight: Style.fontWeightMedium
+                      color: Color.mOnSurface
+                    }
+
+                    NText {
+                      Layout.fillWidth: true
+                      elide: Text.ElideRight
+                      text: modelData.projector ? pluginApi?.tr("panel.projector", {
+                        "name": modelData.name
+                      }) : modelData.name
+                      pointSize: Style.fontSizeXS
+                      color: Color.mOnSurfaceVariant
+                    }
                   }
 
                   NText {
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    pointSize: Style.fontSizeS
+                    color: Color.mOnSurfaceVariant
+                    text: {
+                      if (modelData.disabled)
+                        return pluginApi?.tr("panel.disabled");
+                      if (modelData.mirrorOf)
+                        return pluginApi?.tr("panel.mirroring", {
+                          "target": modelData.mirrorOf
+                        });
+                      return modelData.width + "x" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz";
+                    }
+                  }
+                }
+
+                RowLayout {
+                  visible: resolutions.length > 0
+                  Layout.fillWidth: true
+                  spacing: Style.marginM
+
+                  NText {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: modelData.projector ? pluginApi?.tr("panel.projector", {
-                      "name": modelData.name
-                    }) : modelData.name
-                    pointSize: Style.fontSizeXS
+                    text: pluginApi?.tr("panel.resolution")
+                    pointSize: Style.fontSizeS
                     color: Color.mOnSurfaceVariant
                   }
-                }
 
-                NText {
-                  Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                  pointSize: Style.fontSizeS
-                  color: Color.mOnSurfaceVariant
-                  text: {
-                    if (modelData.disabled)
-                      return pluginApi?.tr("panel.disabled");
-                    if (modelData.mirrorOf)
-                      return pluginApi?.tr("panel.mirroring", {
-                        "target": modelData.mirrorOf
-                      });
-                    return modelData.width + "x" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz";
+                  NComboBox {
+                    minimumWidth: 180
+                    model: [
+                      {
+                        "key": "preferred",
+                        "name": pluginApi?.tr("panel.resolution-auto")
+                      }
+                    ].concat(resolutions)
+                    currentKey: mainInstance?.resolutionFor(modelData) ?? "preferred"
+                    enabled: !(mainInstance?.busy ?? true)
+                    onSelected: key => mainInstance?.setResolution(modelData.name, key)
                   }
                 }
               }
