@@ -6,6 +6,10 @@
     "extend": "Extend",
     "external": "External only"
   },
+  "onConnect": {
+    "none": "Do nothing",
+    "ask": "Ask"
+  },
   "fit": {
     "internal": "Laptop",
     "external": "External"
@@ -30,6 +34,10 @@
       "label": "Hide without external display",
       "desc": "Only show the bar widget while an external display is connected"
     },
+    "onConnect": {
+      "label": "When a display is connected",
+      "desc": "Switch to a mode automatically, or ask with a notification (needs notify-send)"
+    },
     "mirrorFit": {
       "label": "Mirror resolution",
       "desc": "Display whose resolution is used when mirroring. The other display shows black bars if the aspect ratios differ."
@@ -43,8 +51,13 @@
       "desc": "Icon color in all other modes"
     }
   },
+  "notify": {
+    "title": "Display connected",
+    "choose": "Choose mode"
+  },
   "toast": {
-    "apply-failed": "Failed to change display mode"
+    "apply-failed": "Failed to change display mode",
+    "connected": "Display connected"
   },
   "widget": {
     "tooltip": "Display mode: {mode}"

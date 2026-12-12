@@ -15,8 +15,21 @@ ColumnLayout {
   property string valueActiveColor: cfg.activeColor ?? defaults.activeColor ?? "primary"
   property string valueInactiveColor: cfg.inactiveColor ?? defaults.inactiveColor ?? "none"
   property string valueMirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
+  property string valueOnConnect: cfg.onConnect ?? defaults.onConnect ?? "none"
 
   spacing: Style.marginL
+
+  NComboBox {
+    Layout.fillWidth: true
+    label: pluginApi?.tr("settings.onConnect.label")
+    description: pluginApi?.tr("settings.onConnect.desc")
+    model: ["none", "ask", "mirror", "extend", "external"].map(key => ({
+      "key": key,
+      "name": pluginApi?.tr(key === "none" || key === "ask" ? "onConnect." + key : "mode." + key)
+    }))
+    currentKey: root.valueOnConnect
+    onSelected: key => root.valueOnConnect = key
+  }
 
   NComboBox {
     Layout.fillWidth: true
@@ -67,7 +80,9 @@ ColumnLayout {
       return;
     pluginApi.pluginSettings.hideWithoutExternal = root.valueHideWithoutExternal;
     pluginApi.pluginSettings.activeColor = root.valueActiveColor;
-    pluginApi.pluginSettings.inactiveColor = root.valueInactiveColor;    pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
+    pluginApi.pluginSettings.inactiveColor = root.valueInactiveColor;
+    pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
+    pluginApi.pluginSettings.onConnect = root.valueOnConnect;
     pluginApi.saveSettings();
   }
 }

@@ -47,6 +47,13 @@ Item {
 
   property bool refreshPending: false
 
+  // External output names from the last update, null until the first one so
+  // displays that are already connected on startup are not treated as new
+  property var knownExternals: null
+  // Mode to apply for a newly connected display once hyprctl is idle
+  property string pendingConnectMode: ""
+  property bool hasNotifySend: false
+
   function isInternalName(name) {
     return /^(eDP|LVDS|DSI)-/.test(name || "");
   }
@@ -141,6 +148,72 @@ Item {
 
     displays = list;
     ensureVisibleOutput();
+
+    const names = list.filter(d => !d.internal).map(d => d.name);
+    const added = knownExternals === null ? [] : names.filter(n => !knownExternals.includes(n));
+    knownExternals = names;
+    if (added.length > 0)
+      handleConnect(added);
+  }
+
+  function handleConnect(names) {
+    const action = cfg.onConnect ?? defaults.onConnect ?? "none";
+    Logger.i("DisplayMode", "Connected:", names.join(", "), "- on connect:", action);
+
+    // A new display starts from the configured fit, not the last manual choice
+    mirrorFit = cfg.mirrorFit ?? defaults.mirrorFit ?? "internal";
+
+    if (action === "ask") {
+      askForMode(names);
+    } else if (modes.includes(action)) {
+      pendingConnectMode = action;
+      applyConnectMode();
+    }
+  }
+
+  function openPanel() {
+    pluginApi?.withCurrentScreen(screen => {
+      pluginApi.openPanel(screen);
+    });
+  }
+
+  // Ask via a desktop notification with one action per mode; falls back to a
+  // toast that opens the panel when notify-send is not available
+  function askForMode(names) {
+    const label = names.map(name => {
+      const display = displays.find(d => d.name === name);
+      return display?.description || name;
+    }).join(", ");
+    const title = pluginApi?.tr("notify.title");
+
+    if (!hasNotifySend) {
+      ToastService.showNotice(title, label, "device-desktop", 8000, pluginApi?.tr("notify.choose"), () => openPanel());
+      return;
+    }
+    if (askProcess.running)
+      return;
+
+    const icon = pluginApi?.pluginDir + "/icons/display.svg";
+    const command = ["notify-send", "--wait", "--app-name=" + pluginApi?.tr("panel.title"), "--icon=" + icon];
+    for (const mode of ["mirror", "extend", "external"]) {
+      if (isModeAvailable(mode))
+        command.push("--action=" + mode + "=" + pluginApi?.tr("mode." + mode));
+    }
+    // "default" is invoked when the notification body is clicked
+    command.push("--action=default=" + pluginApi?.tr("notify.choose"), title, label);
+    askProcess.command = command;
+    askProcess.running = true;
+  }
+
+  function applyConnectMode() {
+    const mode = pendingConnectMode;
+    if (!mode || busy)
+      return;
+    pendingConnectMode = "";
+    if (currentMode === mode && (mode !== "mirror" || currentMirrorFit === mirrorFit))
+      return;
+    if (setMode(mode))
+      ToastService.showNotice(pluginApi?.tr("toast.connected"), pluginApi?.tr("mode." + mode), iconForMode(mode));
   }
 
   // Never leave the user without a picture, e.g. after unplugging in "external" mode
@@ -342,6 +415,7 @@ Item {
         Logger.w("DisplayMode", "hyprctl exited with code", exitCode);
       // Mirroring changes do not emit a monitor event, so always re-read the state
       refreshDebounce.restart();
+      Qt.callLater(root.applyConnectMode);
     }
   }
 
@@ -353,6 +427,32 @@ Item {
       onStreamFinished: {
         root.useLua = text.trim() === "ok";
         Logger.i("DisplayMode", "Using", root.useLua ? "Lua (hyprctl eval)" : "legacy (hyprctl keyword)", "monitor rules");
+      }
+    }
+  }
+
+  Process {
+    id: notifyProbe
+    command: ["sh", "-c", "command -v notify-send"]
+
+    onExited: exitCode => { // qmllint disable signal-handler-parameters
+      root.hasNotifySend = exitCode === 0;
+      if (!root.hasNotifySend)
+        Logger.w("DisplayMode", "notify-send not found, asking via toast instead");
+    }
+  }
+
+  Process {
+    id: askProcess
+
+    // notify-send --wait prints the invoked action, or nothing when dismissed
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const action = text.trim();
+        if (action === "default")
+          root.openPanel();
+        else if (root.modes.includes(action))
+          root.setMode(action);
       }
     }
   }
@@ -377,6 +477,7 @@ Item {
     if (!isHyprland)
       return;
     luaProbe.running = true;
+    notifyProbe.running = true;
     refresh();
   }
 
