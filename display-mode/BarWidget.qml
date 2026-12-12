@@ -17,9 +17,13 @@ NIconButton {
   property var cfg: pluginApi?.pluginSettings || ({})
   property var defaults: pluginApi?.manifest?.metadata?.defaultSettings || ({})
 
-  readonly property string iconColorKey: cfg.iconColor ?? defaults.iconColor
   readonly property var mainInstance: pluginApi?.mainInstance
   readonly property string mode: mainInstance?.currentMode ?? "none"
+  // Mirroring shows everything on the laptop to the audience, so highlight it
+  readonly property bool active: mode === "mirror"
+  readonly property string iconColorKey: active
+    ? (cfg.activeColor ?? defaults.activeColor ?? "primary")
+    : (cfg.inactiveColor ?? defaults.inactiveColor ?? "none")
   readonly property bool hideWithoutExternal: cfg.hideWithoutExternal ?? defaults.hideWithoutExternal ?? true
   readonly property bool shouldShow: !hideWithoutExternal || (mainInstance?.hasExternal ?? false)
 

@@ -34,9 +34,13 @@
       "label": "Mirror resolution",
       "desc": "Display whose resolution is used when mirroring. The other display shows black bars if the aspect ratios differ."
     },
-    "iconColor": {
-      "label": "Icon color",
-      "desc": "Color of the bar widget icon"
+    "activeColor": {
+      "label": "Active color",
+      "desc": "Icon color while the laptop screen is mirrored"
+    },
+    "inactiveColor": {
+      "label": "Inactive color",
+      "desc": "Icon color in all other modes"
     }
   },
   "toast": {

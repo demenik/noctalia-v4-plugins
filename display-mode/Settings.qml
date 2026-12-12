@@ -12,7 +12,8 @@ ColumnLayout {
   property var defaults: pluginApi?.manifest?.metadata?.defaultSettings || ({})
 
   property bool valueHideWithoutExternal: cfg.hideWithoutExternal ?? defaults.hideWithoutExternal ?? true
-  property string valueIconColor: cfg.iconColor ?? defaults.iconColor ?? "none"
+  property string valueActiveColor: cfg.activeColor ?? defaults.activeColor ?? "primary"
+  property string valueInactiveColor: cfg.inactiveColor ?? defaults.inactiveColor ?? "none"
   property string valueMirrorFit: cfg.mirrorFit ?? defaults.mirrorFit ?? "internal"
 
   spacing: Style.marginL
@@ -45,19 +46,28 @@ ColumnLayout {
 
   NComboBox {
     Layout.fillWidth: true
-    label: pluginApi?.tr("settings.iconColor.label")
-    description: pluginApi?.tr("settings.iconColor.desc")
+    label: pluginApi?.tr("settings.activeColor.label")
+    description: pluginApi?.tr("settings.activeColor.desc")
     model: Color.colorKeyModel
-    currentKey: root.valueIconColor
-    onSelected: key => root.valueIconColor = key
+    currentKey: root.valueActiveColor
+    onSelected: key => root.valueActiveColor = key
+  }
+
+  NComboBox {
+    Layout.fillWidth: true
+    label: pluginApi?.tr("settings.inactiveColor.label")
+    description: pluginApi?.tr("settings.inactiveColor.desc")
+    model: Color.colorKeyModel
+    currentKey: root.valueInactiveColor
+    onSelected: key => root.valueInactiveColor = key
   }
 
   function saveSettings() {
     if (!pluginApi)
       return;
     pluginApi.pluginSettings.hideWithoutExternal = root.valueHideWithoutExternal;
-    pluginApi.pluginSettings.iconColor = root.valueIconColor;
-    pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
+    pluginApi.pluginSettings.activeColor = root.valueActiveColor;
+    pluginApi.pluginSettings.inactiveColor = root.valueInactiveColor;    pluginApi.pluginSettings.mirrorFit = root.valueMirrorFit;
     pluginApi.saveSettings();
   }
 }
