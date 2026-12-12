@@ -27,18 +27,7 @@ NIconButton {
   visible: shouldShow
   opacity: shouldShow ? 1.0 : 0.0
 
-  icon: {
-    switch (mode) {
-    case "mirror":
-      return "copy";
-    case "extend":
-      return "layout-columns";
-    case "external":
-      return "device-desktop";
-    default:
-      return "device-laptop";
-    }
-  }
+  icon: mainInstance?.iconForMode(mode) ?? "device-laptop"
   tooltipText: pluginApi?.tr("widget.tooltip", {
     "mode": pluginApi?.tr("mode." + mode)
   })

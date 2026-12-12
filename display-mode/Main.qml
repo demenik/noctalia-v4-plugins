@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
 import qs.Services.Compositor
+import qs.Services.UI
 
 Item {
   id: root
@@ -10,6 +11,7 @@ Item {
   property var pluginApi: null
 
   readonly property bool isHyprland: CompositorService.isHyprland
+  readonly property var modes: ["internal", "mirror", "extend", "external"]
 
   // All connected outputs (including disabled ones), normalized
   property var displays: []
@@ -20,6 +22,16 @@ Item {
 
   // One of: "none", "internal", "mirror", "extend", "external"
   readonly property string currentMode: computeMode()
+
+  // Hyprland >= 0.55 with a Lua config takes `hl.monitor()` via `hyprctl eval`,
+  // older or hyprlang configs take `hyprctl keyword monitor`
+  property bool useLua: false
+  property bool busy: applyProcess.running
+
+  // Last known enabled configuration of the internal display, used to restore it
+  property var internalSnapshot: null
+
+  property bool refreshPending: false
 
   function isInternalName(name) {
     return /^(eDP|LVDS|DSI)-/.test(name || "");
@@ -41,13 +53,35 @@ Item {
     return "extend";
   }
 
+  function iconForMode(mode) {
+    switch (mode) {
+    case "mirror":
+      return "copy";
+    case "extend":
+      return "layout-columns";
+    case "external":
+      return "device-desktop";
+    default:
+      return "device-laptop";
+    }
+  }
+
+  function isModeAvailable(mode) {
+    if (!isHyprland || !hasExternal)
+      return false;
+    if (mode === "external")
+      return true;
+    return internalDisplay !== null;
+  }
+
   function normalize(monitor) {
     return {
+      "id": monitor.id,
       "name": monitor.name || "",
       "description": monitor.description || "",
       "internal": isInternalName(monitor.name),
       "disabled": !!monitor.disabled,
-      "mirrorOf": (monitor.mirrorOf && monitor.mirrorOf !== "none") ? monitor.mirrorOf : "",
+      "mirrorOf": (monitor.mirrorOf && monitor.mirrorOf !== "none") ? String(monitor.mirrorOf) : "",
       "width": monitor.width || 0,
       "height": monitor.height || 0,
       "refreshRate": monitor.refreshRate || 0,
@@ -56,6 +90,149 @@ Item {
       "y": monitor.y || 0,
       "availableModes": monitor.availableModes || []
     };
+  }
+
+  function updateDisplays(parsed) {
+    const list = parsed.map(m => normalize(m));
+
+    // `mirrorOf` is reported as a monitor id, resolve it to an output name
+    for (const d of list) {
+      if (d.mirrorOf) {
+        const target = list.find(o => String(o.id) === d.mirrorOf);
+        if (target)
+          d.mirrorOf = target.name;
+      }
+    }
+
+    const int = list.find(d => d.internal);
+    if (int && !int.disabled) {
+      internalSnapshot = {
+        "mode": int.width + "x" + int.height + "@" + Number(int.refreshRate).toFixed(3),
+        "position": int.x + "x" + int.y,
+        "scale": int.scale
+      };
+    }
+
+    displays = list;
+    ensureVisibleOutput();
+  }
+
+  // Never leave the user without a picture, e.g. after unplugging in "external" mode
+  function ensureVisibleOutput() {
+    const int = internalDisplay;
+    if (!int || !int.disabled || busy)
+      return;
+    if (externalDisplays.some(d => !d.disabled))
+      return;
+    Logger.w("DisplayMode", "No enabled output left, re-enabling", int.name);
+    runRules([internalEnabledRule(int.name)]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rule building
+  // ---------------------------------------------------------------------------
+
+  function internalEnabledRule(name) {
+    const snap = internalSnapshot;
+    return {
+      "output": name,
+      "disabled": false,
+      "mode": snap ? snap.mode : "preferred",
+      "position": snap ? snap.position : "auto",
+      "scale": snap ? snap.scale : "auto",
+      "mirror": ""
+    };
+  }
+
+  function externalRule(name, mode, internalName) {
+    if (mode === "internal")
+      return {
+        "output": name,
+        "disabled": true
+      };
+    return {
+      "output": name,
+      "disabled": false,
+      "mode": "preferred",
+      "position": mode === "extend" ? "auto-right" : "auto",
+      "scale": 1,
+      "mirror": mode === "mirror" ? internalName : ""
+    };
+  }
+
+  function buildRules(mode) {
+    const int = internalDisplay;
+    const rules = [];
+
+    // Enable the external display before the internal one may get disabled
+    for (const ext of externalDisplays)
+      rules.push(externalRule(ext.name, mode, int ? int.name : ""));
+
+    if (int) {
+      if (mode === "external") {
+        rules.push({
+          "output": int.name,
+          "disabled": true
+        });
+      } else if (int.disabled) {
+        rules.unshift(internalEnabledRule(int.name));
+      }
+    }
+    return rules;
+  }
+
+  function luaString(value) {
+    return "\"" + String(value).replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
+  }
+
+  function toLua(rule) {
+    const parts = [];
+    for (const key of ["output", "disabled", "mode", "position", "scale", "mirror"]) {
+      if (!(key in rule))
+        continue;
+      const value = rule[key];
+      parts.push(key + " = " + (typeof value === "string" ? luaString(value) : String(value)));
+    }
+    return "hl.monitor({ " + parts.join(", ") + " })";
+  }
+
+  function toKeyword(rule) {
+    if (rule.disabled)
+      return "keyword monitor " + rule.output + ",disable";
+    let line = [rule.output, rule.mode, rule.position, rule.scale].join(",");
+    if (rule.mirror)
+      line += ",mirror," + rule.mirror;
+    return "keyword monitor " + line;
+  }
+
+  function runRules(rules) {
+    if (rules.length === 0)
+      return;
+    if (useLua)
+      applyProcess.command = ["hyprctl", "eval", rules.map(r => toLua(r)).join("\n")];
+    else
+      applyProcess.command = ["hyprctl", "--batch", rules.map(r => toKeyword(r)).join(" ; ")];
+    Logger.i("DisplayMode", "Applying:", JSON.stringify(applyProcess.command));
+    applyProcess.running = true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public API
+  // ---------------------------------------------------------------------------
+
+  function setMode(mode) {
+    if (!modes.includes(mode)) {
+      Logger.w("DisplayMode", "Unknown mode:", mode);
+      return false;
+    }
+    if (!isModeAvailable(mode)) {
+      Logger.w("DisplayMode", "Mode not available right now:", mode);
+      return false;
+    }
+    if (busy)
+      return false;
+    runRules(buildRules(mode));
+    return true;
   }
 
   function refresh() {
@@ -68,7 +245,9 @@ Item {
     monitorsProcess.running = true;
   }
 
-  property bool refreshPending: false
+  // ---------------------------------------------------------------------------
+  // Processes
+  // ---------------------------------------------------------------------------
 
   Process {
     id: monitorsProcess
@@ -77,8 +256,7 @@ Item {
     stdout: StdioCollector {
       onStreamFinished: {
         try {
-          const parsed = JSON.parse(text || "[]");
-          root.displays = parsed.map(m => root.normalize(m));
+          root.updateDisplays(JSON.parse(text || "[]"));
         } catch (e) {
           Logger.e("DisplayMode", "Failed to parse monitors:", e);
         }
@@ -92,6 +270,40 @@ Item {
       if (root.refreshPending) {
         root.refreshPending = false;
         root.refresh();
+      }
+    }
+  }
+
+  Process {
+    id: applyProcess
+
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const out = text.trim();
+        // hyprctl reports rule errors on stdout and still exits with 0
+        if (out && out.split(/\s+/).some(word => word !== "ok")) {
+          Logger.e("DisplayMode", "Applying display mode failed:", out);
+          ToastService.showError(root.pluginApi?.tr("toast.apply-failed"), out);
+        }
+      }
+    }
+
+    onExited: exitCode => { // qmllint disable signal-handler-parameters
+      if (exitCode !== 0)
+        Logger.w("DisplayMode", "hyprctl exited with code", exitCode);
+      // Mirroring changes do not emit a monitor event, so always re-read the state
+      refreshDebounce.restart();
+    }
+  }
+
+  Process {
+    id: luaProbe
+    command: ["hyprctl", "dispatch", "hl.dsp.no_op()"]
+
+    stdout: StdioCollector {
+      onStreamFinished: {
+        root.useLua = text.trim() === "ok";
+        Logger.i("DisplayMode", "Using", root.useLua ? "Lua (hyprctl eval)" : "legacy (hyprctl keyword)", "monitor rules");
       }
     }
   }
@@ -112,8 +324,15 @@ Item {
     onTriggered: root.refresh()
   }
 
-  Component.onCompleted: refresh()
-  onIsHyprlandChanged: refresh()
+  function init() {
+    if (!isHyprland)
+      return;
+    luaProbe.running = true;
+    refresh();
+  }
+
+  Component.onCompleted: init()
+  onIsHyprlandChanged: init()
 
   IpcHandler {
     target: "plugin:display-mode"
@@ -128,6 +347,10 @@ Item {
 
     function refresh() {
       root.refresh();
+    }
+
+    function set(mode: string): bool {
+      return root.setMode(mode);
     }
   }
 }

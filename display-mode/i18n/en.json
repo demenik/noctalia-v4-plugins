@@ -26,6 +26,9 @@
       "desc": "Color of the bar widget icon"
     }
   },
+  "toast": {
+    "apply-failed": "Failed to change display mode"
+  },
   "widget": {
     "tooltip": "Display mode: {mode}"
   }

@@ -58,6 +58,33 @@ Item {
         color: Color.mOnSurfaceVariant
       }
 
+      GridLayout {
+        Layout.fillWidth: true
+        columns: 2
+        rowSpacing: Style.marginS
+        columnSpacing: Style.marginS
+
+        Repeater {
+          model: mainInstance?.modes ?? []
+
+          delegate: NButton {
+            required property string modelData
+
+            readonly property bool active: (mainInstance?.currentMode ?? "") === modelData
+
+            Layout.fillWidth: true
+            text: pluginApi?.tr("mode." + modelData)
+            icon: mainInstance?.iconForMode(modelData) ?? ""
+            outlined: !active
+            enabled: !(mainInstance?.busy ?? true) && (mainInstance?.isModeAvailable(modelData) ?? false)
+            onClicked: {
+              if (!active)
+                mainInstance?.setMode(modelData);
+            }
+          }
+        }
+      }
+
       Repeater {
         model: root.displays
 
